@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arborism Allston</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      background: #ffffff;
+      color: #000000;
+      font-family: "Google Sans", "Product Sans", Arial, sans-serif;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 32px 40px;
+      pointer-events: none;
+    }
+    header > * { pointer-events: auto; }
+
+    /* Top right: button to next page */
+    .next-btn {
+      font-family: "Google Sans", "Product Sans", Arial, sans-serif;
+      font-weight: 400;
+      font-size: 16px;
+      color: #000000;
+      background: #ffffff;
+      border: 1px solid #000000;
+      border-radius: 999px;
+      padding: 10px 22px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+    .next-btn:hover { background: #000000; color: #ffffff; }
+    .header-actions { display: flex; gap: 10px; }
+    /* Same look as the page button, kept as a separate class because the packed file looks up .next-btn. */
+    .header-btn {
+      font-family: inherit;
+      font-size: 16px;
+      color: #000000;
+      background: #ffffff;
+      border: 1px solid #000000;
+      border-radius: 999px;
+      padding: 10px 22px;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+    .header-btn:hover { background: #000000; color: #ffffff; }
+    .header-btn:focus-visible { outline: 2px solid #000000; outline-offset: 2px; }
+
+    /* 3D view: full-window overlay, view only */
+    .view3d { position: fixed; inset: 0; z-index: 10; background: #eef2f4; }
+    .view3d[hidden] { display: none; }
+    .view3d-canvas { position: absolute; inset: 0; }
+    .view3d-canvas canvas { display: block; touch-action: none; }
+    /* 2D cartoon of the inside of the bus, shown over the 3D view while riding */
+    .bus-2d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; background: #cfe3ee; }
+    .bus-2d[hidden] { display: none; }
+    .view3d-top {
+      position: absolute;
+      top: 24px;
+      left: 40px;
+      right: 40px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      pointer-events: none;
+    }
+    .view3d-top > * { pointer-events: auto; }
+    .view3d-card {
+      background: #ffffff;
+      border: 1px solid #000000;
+      border-radius: 16px;
+      padding: 14px 18px;
+      font-size: 13px;
+      line-height: 1.5;
+      max-width: 420px;
+    }
+    .view3d-card h2 { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+    .view3d-card #view3d-counts { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .view3d-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .view3d-actions .pill { background: #ffffff; }
+    .view3d-actions .pill[aria-pressed="true"] { background: #000000; color: #ffffff; }
+    .view3d-hint {
+      position: absolute;
+      left: 40px;
+      bottom: 20px;
+      font-size: 13px;
+      background: #ffffff;
+      border: 1px solid #000000;
+      border-radius: 999px;
+      padding: 8px 14px;
+      max-width: calc(100% - 300px);
+    }
+    .view3d .legend { right: 40px; bottom: 20px; padding: 10px 14px; border: 1px solid #000000; border-radius: 12px; }
+    .view3d-loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      max-width: 420px;
+      text-align: center;
+      font-size: 16px;
+      background: #ffffff;
+      border: 1px solid #000000;
+      border-radius: 16px;
+      padding: 16px 22px;
+    }
+    .view3d-loading[hidden] { display: none; }
+
+    /* Squirrel game: status card, prompts and the end-of-round panel */
+    .game-hud {
+      position: absolute;
+      left: 40px;
+      bottom: 72px;
+      width: 260px;
+      background: #ffffff;
+      border: 1px solid #000000;
+      border-radius: 16px;
+      padding: 12px 16px;
+      font-size: 13px;
+      line-height: 1.5;
+      display: grid;
+      gap: 6px;
+    }
+    .game-hud[hidden], .game-prompt[hidden], .game-toast[hidden], .game-panel[hidden] { display: none; }
+    .game-lives { font-size: 20px; letter-spacing: 2px; color: #c0392b; }
+    .game-lives .lost { color: #cccccc; }
+    .game-row { display: flex; align-items: center; gap: 8px; }
+    .game-bar { flex: 1; height: 10px; border: 1px solid #000000; border-radius: 999px; overflow: hidden; }
+    .game-bar i { display: block; height: 100%; width: 100%; background: #8a5a2b; transition: width 0.3s; }
+    .game-bar.low i { background: #c0392b; }
+    .game-arrow { display: inline-block; font-size: 18px; width: 22px; text-align: center; transition: transform 0.1s linear; }
+    .game-goal { font-weight: 700; }
+    .game-save { color: #333333; }
+    .game-prompt, .game-toast {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #000000;
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .game-prompt { bottom: 120px; }
+    .game-toast { top: 140px; background: #ffffff; color: #000000; border: 1px solid #000000; }
+    .game-panel {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(420px, calc(100% - 32px));
+      background: #ffffff;
+      border: 1px solid #000000;
+      border-radius: 16px;
+      padding: 20px 24px;
+      text-align: center;
+      display: grid;
+      gap: 10px;
+      justify-items: center;
+    }
+    .game-panel h2 { font-size: 22px; }
+    .game-panel p { font-size: 14px; line-height: 1.5; }
+    @media (max-width: 1000px) {
+      .game-hud { left: 16px; bottom: 110px; width: 220px; }
+    }
+    @media (max-width: 1000px) {
+      .view3d-top { left: 16px; right: 16px; flex-direction: column; }
+      .view3d-actions { justify-content: flex-start; }
+      .view3d-hint { left: 16px; right: 16px; bottom: 16px; max-width: none; border-radius: 12px; }
+      .view3d .legend { display: none; }
+    }
+
+    /* Top left: project title */
+    h1 {
+      font-family: "Google Sans", "Product Sans", Arial, sans-serif;
+      font-weight: 700;
+      font-size: 28px;
+      color: #000000;
+      text-align: left;
+    }
+
+    main {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      /* Side padding keeps the map centred and clear of the info tab and boards. */
+      padding: 24px 320px 12px;
+    }
+
+    #map {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    #map.drawing { cursor: crosshair; }
+
+    /* Left: info tab. Right: connections board. */
+    .info, .board {
+      position: absolute;
+      top: 84px;
+      width: 260px;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 1px solid #000000;
+      border-radius: 16px;
+      padding: 18px 20px;
+    }
+    .info { left: 40px; max-height: calc(100% - 96px); }
+    .board { right: 40px; max-height: calc(100% - 340px); }
+    .board[hidden] { display: none; }
+    .info h2, .board h2 { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+    .metric { margin-bottom: 10px; }
+    .metric .label { font-size: 13px; }
+    .metric .value {
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+    .cost-input {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 4px;
+      font-size: 13px;
+    }
+    .cost-input input {
+      width: 72px;
+      padding: 3px 6px;
+      font: inherit;
+      font-variant-numeric: tabular-nums;
+      color: #000000;
+      background: #ffffff;
+      border: 1px solid #000000;
+      border-radius: 6px;
+    }
+    .cost-input input:focus-visible { outline: 2px solid #000000; outline-offset: 1px; }
+    .metric .unit { font-size: 14px; font-weight: 400; }
+
+    /* Pill buttons: tabs, tree toggle and drawing tools share one look. */
+    .pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 14px;
+      font: inherit;
+      font-size: 14px;
+      color: #000000;
+      background: #ffffff;
+      border: 1px solid #000000;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+    .pill[aria-pressed="true"] { background: #000000; color: #ffffff; }
+    .pill:focus-visible { outline: 2px solid #000000; outline-offset: 2px; }
+    .pill:disabled { opacity: 0.35; cursor: default; }
+
+    .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+    .tabs .pill { flex: 1; padding: 8px 6px; }
+
+    .tree-toggle { width: 100%; margin-bottom: 4px; justify-content: flex-start; }
+    .tree-toggle .state { margin-left: auto; }
+    .tree-count { font-size: 12px; margin-bottom: 14px; font-variant-numeric: tabular-nums; }
+    .tree-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #0b4f1c;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+      flex: none;
+    }
+    .legend .tree-dot { margin: 0 2px; }
+    .note {
+      border-top: 1px solid #000000;
+      padding-top: 12px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .note p + p { margin-top: 6px; }
+
+    /* Connections board */
+    .tools { display: flex; gap: 6px; margin-bottom: 8px; }
+    .tools[hidden] { display: none; }
+    .tools .pill { flex: 1; padding: 7px 6px; font-size: 13px; }
+    .hint { font-size: 12px; line-height: 1.45; margin-bottom: 10px; }
+    .hint[hidden] { display: none; }
+    .width-control { margin: 6px 0 14px; }
+    .width-control label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .width-control output { font-variant-numeric: tabular-nums; }
+    .width-control input { display: block; width: 100%; height: 24px; margin-top: 2px; cursor: pointer; accent-color: #000000; }
+    .width-control input:disabled { cursor: default; opacity: 0.35; }
+    .width-control small { font-size: 12px; }
+    .conn-total { font-size: 13px; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+    .conn-total strong { font-size: 18px; }
+    .conn-list { list-style: none; border-top: 1px solid #000000; margin-top: 10px; }
+    .conn-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px 6px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.15);
+      font-size: 12px;
+      line-height: 1.4;
+      cursor: pointer;
+      font-variant-numeric: tabular-nums;
+    }
+    .conn-list li[aria-selected="true"] { background: #fff1e0; }
+    .conn-list .conn-body { flex: 1; min-width: 0; }
+    .conn-list .conn-name { font-size: 14px; font-weight: 700; }
+    .conn-list .conn-delete {
+      flex: none;
+      width: 24px;
+      height: 24px;
+      font: inherit;
+      font-size: 16px;
+      line-height: 1;
+      background: #ffffff;
+      border: 1px solid #000000;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+    .conn-list .conn-delete:focus-visible { outline: 2px solid #000000; outline-offset: 1px; }
+    .link-btn {
+      margin-top: 10px;
+      font: inherit;
+      font-size: 12px;
+      background: none;
+      border: 0;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .link-btn[hidden] { display: none; }
+
+    /* Right: map key */
+    .legend {
+      position: absolute;
+      right: 40px;
+      bottom: 16px;
+      list-style: none;
+      font-size: 12px;
+      line-height: 1.9;
+      background: #ffffff;
+    }
+    .legend li { display: flex; align-items: center; gap: 8px; }
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border: 1px solid rgba(0, 0, 0, 0.35);
+      flex: none;
+    }
+
+    /* Bottom: forestation controls */
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 40px;
+      padding: 16px 40px 24px;
+      border-top: 1px solid #000000;
+    }
+    .control label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .control output { font-variant-numeric: tabular-nums; }
+    .control input { display: block; width: 100%; height: 28px; margin: 4px 0 2px; cursor: pointer; }
+    .control input:focus-visible { outline: 2px solid #000000; outline-offset: 2px; }
+    .control input:disabled { cursor: default; opacity: 0.35; }
+    .control small { font-size: 12px; font-variant-numeric: tabular-nums; }
+    #public { accent-color: #1a4fff; }
+    #harvard { accent-color: #a51c30; }
+    #private { accent-color: #6f6f6f; }
+
+    @media (max-width: 1000px), (max-height: 640px) {
+      html, body { height: auto; }
+      body { overflow: auto; }
+      header { position: static; padding: 16px; align-items: center; }
+      h1 { font-size: 22px; }
+      main { padding: 0 16px; }
+      #map { height: auto; aspect-ratio: var(--map-ratio); }
+      .info, .board, .legend { position: static; width: 100%; max-height: none; margin-top: 16px; }
+      .legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .controls { grid-template-columns: 1fr; gap: 16px; padding: 16px; margin-top: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Arborism Allston</h1>
+    <div class="header-actions">
+      <button class="header-btn" id="open-3d" type="button">3D view</button>
+      <a class="next-btn" href="eco-chain.html">Eco chain</a>
+    </div>
+  </header>
+
+  <main>
+    <svg id="map" role="img" aria-label="Map of Allston showing land by owner, with roads and buildings cut out"></svg>
+
+    <aside class="info" aria-live="polite">
+      <div class="tabs" role="group" aria-label="What the sliders forest">
+        <button class="pill" id="tab-allston" type="button" aria-pressed="true">All Allston</button>
+        <button class="pill" id="tab-connections" type="button" aria-pressed="false">Connections</button>
+      </div>
+      <h2 id="info-title">All Allston</h2>
+      <div class="metric">
+        <div class="label">Area forested</div>
+        <div class="value"><span id="area">0</span> <span class="unit">ha</span></div>
+      </div>
+      <div class="metric">
+        <div class="label">Trees planted</div>
+        <div class="value" id="trees">0</div>
+      </div>
+      <div class="metric">
+        <div class="label">Carbon captured</div>
+        <div class="value"><span id="carbon">0</span> <span class="unit">t CO₂ / year</span></div>
+      </div>
+      <div class="metric">
+        <div class="label">Planting cost</div>
+        <div class="value" id="cost">$0</div>
+        <label class="cost-input">at $<input id="cost-per-tree" type="number" min="0" step="1" value="318" inputmode="numeric"> per tree</label>
+      </div>
+      <button class="pill tree-toggle" id="tree-toggle" type="button" aria-pressed="true">
+        <span class="tree-dot"></span>Existing trees<span class="state" id="tree-state">On</span>
+      </button>
+      <div class="tree-count"><span id="tree-count"></span> trees in the city inventory</div>
+      <div class="note">
+        <p id="share-line"></p>
+        <p>Assumes 1 tree per <span id="spacing"></span> sq ft and <span id="rate"></span> t CO₂ per tree per year (EPA urban tree average).</p>
+        <p>The starting cost is a Boston contractor estimate for a small planted tree. It leaves out long-term care and removing pavement.</p>
+      </div>
+    </aside>
+
+    <aside class="board" id="board" aria-label="Connections" hidden>
+      <h2>Connections</h2>
+      <div class="tools">
+        <button class="pill" id="draw-line" type="button" aria-pressed="false">Draw line</button>
+        <button class="pill" id="draw-shape" type="button" aria-pressed="false">Draw shape</button>
+      </div>
+      <p class="hint" id="draw-hint" hidden>Click on the map to add points. Double-click or press Enter to finish, Backspace to undo a point, Esc to cancel.</p>
+      <div class="tools" id="draw-actions" hidden>
+        <button class="pill" id="draw-finish" type="button">Finish</button>
+        <button class="pill" id="draw-cancel" type="button">Cancel</button>
+      </div>
+      <div class="width-control">
+        <label for="width">Width <output id="width-value" for="width">400 ft</output></label>
+        <input id="width" type="range" min="50" max="2000" step="10" value="400">
+        <small id="width-note"></small>
+      </div>
+      <div class="conn-total">Available land: <strong id="conn-area">0</strong> ha</div>
+      <div class="conn-total" id="conn-split"></div>
+      <ul class="conn-list" id="conn-list"></ul>
+      <p class="hint" id="conn-empty">Draw a line or a shape to add a connection.</p>
+      <p class="hint" id="conn-overlap" hidden>Connections overlap. Shared land is counted once in the totals.</p>
+      <button class="link-btn" id="conn-clear" type="button" hidden>Remove all connections</button>
+    </aside>
+
+    <ul class="legend">
+      <li><span class="swatch" style="background:rgba(26,79,255,.5)"></span>Public</li>
+      <li><span class="swatch" style="background:rgba(165,28,48,.5)"></span>Harvard</li>
+      <li><span class="swatch" style="background:#e3e3e3"></span>Private</li>
+      <li><span class="swatch" style="background:#cfe8b8"></span>Parks</li>
+      <li><span class="swatch" style="background:#b8b8b8"></span>Open space</li>
+      <li><span class="swatch" style="background:#4a4a4a"></span>Buildings</li>
+      <li><span class="swatch" style="background:#ffffff"></span>Roads</li>
+      <li><span class="swatch" style="background:#228b22"></span>Forest</li>
+      <li><span class="swatch" style="background:rgba(255,122,0,.3)"></span>Connection</li>
+      <li><span class="tree-dot"></span>Existing trees</li>
+    </ul>
+  </main>
+
+  <section class="controls" aria-label="Forestation by land category">
+    <div class="control">
+      <label for="public">Public <output id="public-value" for="public">0%</output></label>
+      <input id="public" type="range" min="0" max="100" value="0">
+      <small id="public-area"></small>
+    </div>
+    <div class="control">
+      <label for="harvard">Harvard <output id="harvard-value" for="harvard">0%</output></label>
+      <input id="harvard" type="range" min="0" max="100" value="0">
+      <small id="harvard-area"></small>
+    </div>
+    <div class="control">
+      <label for="private">Private <output id="private-value" for="private">0%</output></label>
+      <input id="private" type="range" min="0" max="100" value="0">
+      <small id="private-area"></small>
+    </div>
+  </section>
+
+  <!-- 3D view. It shows the current design and cannot change it. -->
+  <div class="view3d" id="view3d" hidden role="dialog" aria-label="Allston in 3D">
+    <div class="view3d-canvas" id="view3d-canvas"></div>
+    <canvas class="bus-2d" id="bus-2d" hidden aria-label="Inside the 66 bus"></canvas>
+    <div class="view3d-top">
+      <div class="view3d-card">
+        <h2>Allston in 3D</h2>
+        <div id="view3d-mode"></div>
+        <div id="view3d-counts"></div>
+      </div>
+      <div class="view3d-actions">
+        <button class="pill" id="view-bird" type="button" aria-pressed="true">Bird view</button>
+        <button class="pill" id="view-squirrel" type="button" aria-pressed="false">Squirrel view</button>
+        <button class="pill" id="view3d-owner" type="button" aria-pressed="false">Ownership colours</button>
+        <button class="header-btn" id="view3d-close" type="button">Back to map</button>
+      </div>
+    </div>
+    <p class="view3d-hint" id="view3d-hint"></p>
+    <ul class="legend">
+      <li><span class="swatch" style="background:#b06a52"></span>Buildings (surveyed height)</li>
+      <li><span class="swatch" style="background:#9c9c9c"></span>Roads</li>
+      <li><span class="swatch" style="background:#dcd8ce"></span>Sidewalks and paths</li>
+      <li><span class="swatch" style="background:#cfe8b8"></span>Parks</li>
+      <li><span class="swatch" style="background:#8fb47a"></span>Forested ground</li>
+      <li><span class="tree-dot"></span>Existing trees</li>
+      <li><span class="tree-dot" style="background:#2e8b2e"></span>Planted trees</li>
+    </ul>
+    <div class="game-hud" id="game-hud" hidden>
+      <div class="game-lives" id="game-lives" aria-label="Lives"></div>
+      <div class="game-row">Food <div class="game-bar" id="game-food-bar"><i id="game-food"></i></div></div>
+      <div id="game-nuts">0 chestnuts eaten</div>
+      <div class="game-row game-goal"><span class="game-arrow" id="game-arrow">↑</span><span id="game-goal"></span></div>
+      <div class="game-row"><span class="game-arrow" id="game-pigeon-arrow">↑</span><span id="game-pigeon"></span></div>
+      <div class="game-save" id="game-save"></div>
+    </div>
+    <div class="game-prompt" id="game-prompt" hidden></div>
+    <div class="game-toast" id="game-toast" hidden role="status"></div>
+    <div class="game-panel" id="game-panel" hidden>
+      <h2 id="game-panel-title"></h2>
+      <p id="game-panel-text"></p>
+      <button class="header-btn" id="game-again" type="button" hidden>Play again</button>
+    </div>
+    <div class="view3d-loading" id="view3d-loading" hidden></div>
+  </div>
+
+  <script src="allston-map-data.js"></script>
+  <script src="allston-3d.js"></script>
+  <script>
+    // Planting assumptions. Change these two numbers to test other scenarios.
+    const SQUARE_FEET_PER_TREE = 625;
+    const TONNES_CO2_PER_TREE_PER_YEAR = 0.06;
+    const SQUARE_METRES_PER_SQUARE_FOOT = 0.09290304;
+    const SQUARE_METRES_PER_TREE = SQUARE_FEET_PER_TREE * SQUARE_METRES_PER_SQUARE_FOOT;
+
+    // Map units are decimetres. One foot is 3.048 dm.
+    const DM_PER_FOOT = 3.048;
+    const DEFAULT_WIDTH_FT = 400;
+    const CONNECTION_COLOR = "#ff7a00";
+    const STORE_KEY = "arborism-allston-connections-v1";
+
+    const FOREST = [34, 139, 34];
+    const CATEGORIES = {
+      public: { label: "Public", rgb: [26, 79, 255], alpha: 0.5 },
+      harvard: { label: "Harvard", rgb: [165, 28, 48], alpha: 0.5 },
+      private: { label: "Private", rgb: [227, 227, 227], alpha: 1 }
+    };
+    const NAMES = Object.keys(CATEGORIES);
+
+    const data = window.ALLSTON_MAP;
+    const svg = document.getElementById("map");
+    const NS = "http://www.w3.org/2000/svg";
+    const $ = id => document.getElementById(id);
+    const hectares = m2 => m2 / 10000;
+    const format = (n, digits = 0) => n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    const zeroAreas = () => ({ public: 0, harvard: 0, private: 0 });
+    const sumAreas = a => a.public + a.harvard + a.private;
+    const treesFor = m2 => Math.round(m2 / SQUARE_METRES_PER_TREE);
+
+    svg.setAttribute("viewBox", "0 0 " + data.width + " " + data.height);
+    document.documentElement.style.setProperty("--map-ratio", data.width + " / " + data.height);
+
+    function el(parent, tag, attrs = {}) {
+      const node = document.createElementNS(NS, tag);
+      for (const k in attrs) node.setAttribute(k, attrs[k]);
+      parent.appendChild(node);
+      return node;
+    }
+    const addPath = (parent, d, attrs) => el(parent, "path", { d, ...attrs });
+
+    // HTML elements for the board, built without innerHTML.
+    function h(tag, props = {}, ...children) {
+      const node = document.createElement(tag);
+      for (const k in props) {
+        if (k.startsWith("on")) node.addEventListener(k.slice(2), props[k]);
+        else if (k === "text") node.textContent = props[k];
+        else node.setAttribute(k, props[k]);
+      }
+      for (const c of children) node.append(c);
+      return node;
+    }
+
+    const defs = el(svg, "defs");
+    const clip = el(defs, "clipPath", { id: "allston" });
+    addPath(clip, data.layers.boundary, {});
+    // White where a connection is, so the forest overlay only shows inside connections.
+    const connMask = el(defs, "mask", { id: "conn-mask", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: data.width, height: data.height });
+
+    const group = el(svg, "g", { "clip-path": "url(#allston)" });
+
+    // Parks and open space sit over their land category and fade out as it is forested.
+    for (const name of NAMES) CATEGORIES[name].land = addPath(group, data.layers[name], {});
+    for (const name of NAMES) {
+      const c = CATEGORIES[name];
+      c.park = addPath(group, data.layers[name + "Park"], { fill: "#cfe8b8" });
+      c.open = addPath(group, data.layers[name + "Open"], { fill: "#b8b8b8" });
+    }
+    // Connection bands sit under the forest, so planted land reads as clean green.
+    const connBands = el(group, "g");
+    // Forest inside connections: the same land, masked to the connections.
+    const connForest = el(group, "g", { mask: "url(#conn-mask)", "pointer-events": "none" });
+    for (const name of NAMES) {
+      CATEGORIES[name].connLand = addPath(connForest, data.layers[name], { fill: "rgb(" + FOREST.join(",") + ")", "fill-opacity": 0 });
+    }
+
+    const line = { fill: "none", "vector-effect": "non-scaling-stroke" };
+    // Layers above the connection bands let clicks through, so a band can be selected anywhere.
+    const passThrough = { "pointer-events": "none" };
+    addPath(group, data.layers.parcels, { ...line, ...passThrough, stroke: "#ffffff", "stroke-width": 0.4, "stroke-opacity": 0.8 });
+    addPath(group, data.layers.roads, { ...passThrough, fill: "#ffffff" });
+    addPath(group, data.layers.buildings, { ...passThrough, fill: "#4a4a4a" });
+
+    // Each tree is a zero-length line with round caps, so dots keep their size at any scale.
+    const treeLayer = el(group, "g", { "pointer-events": "none" });
+    const dot = { ...line, "stroke-linecap": "round" };
+    addPath(treeLayer, data.layers.trees, { ...dot, stroke: "#ffffff", "stroke-width": 4.5 });
+    addPath(treeLayer, data.layers.trees, { ...dot, stroke: "#0b4f1c", "stroke-width": 3 });
+
+    addPath(svg, data.layers.boundary, { ...line, stroke: "#000000", "stroke-width": 2.5, "stroke-linejoin": "round", "pointer-events": "none" });
+
+    // Centre lines and the drawing preview sit above the boundary clip, so they show everywhere.
+    const connLines = el(svg, "g", { "pointer-events": "none" });
+    const preview = el(svg, "g", { "pointer-events": "none" });
+
+    $("tree-count").textContent = format(data.stats.trees);
+    $("tree-toggle").addEventListener("click", () => {
+      const show = $("tree-toggle").getAttribute("aria-pressed") !== "true";
+      $("tree-toggle").setAttribute("aria-pressed", show);
+      $("tree-state").textContent = show ? "On" : "Off";
+      treeLayer.setAttribute("display", show ? "inline" : "none");
+    });
+
+    // ---------- Curves ----------
+
+    // Smooth curve through the points (Catmull-Rom as cubic Béziers).
+    // Also returns every control point, which bounds the whole curve.
+    function curve(pts, closed) {
+      const n = pts.length;
+      const hull = pts.slice();
+      const r = p => Math.round(p[0]) + " " + Math.round(p[1]);
+      if (n === 0) return { d: "", hull };
+      let d = "M" + r(pts[0]);
+      if (n === 1) return { d: d + "h0", hull };
+      const at = i => closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))];
+      const segments = closed ? n : n - 1;
+      for (let i = 0; i < segments; i++) {
+        const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+        const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+        const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+        hull.push(c1, c2);
+        d += "C" + r(c1) + " " + r(c2) + " " + r(p2);
+      }
+      return { d: closed ? d + "Z" : d, hull };
+    }
+
+    // ---------- Measuring available land inside connections ----------
+
+    // Available land (no roads, buildings or water) rasterised once at 1 m per pixel:
+    // red = public, green = harvard, blue = private.
+    const RASTER_W = Math.ceil(data.width / 10), RASTER_H = Math.ceil(data.height / 10);
+    let raster = null;
+
+    function ensureRaster() {
+      if (raster) return raster;
+      const canvas = document.createElement("canvas");
+      canvas.width = RASTER_W;
+      canvas.height = RASTER_H;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      // Opaque black first, so edge coverage stays in the colour channels.
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, RASTER_W, RASTER_H);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.setTransform(0.1, 0, 0, 0.1, 0, 0);
+      const fills = { public: "#ff0000", harvard: "#00ff00", private: "#0000ff" };
+      for (const name of NAMES) {
+        ctx.fillStyle = fills[name];
+        ctx.fill(new Path2D(data.layers[name]), "nonzero");
+      }
+      const px = ctx.getImageData(0, 0, RASTER_W, RASTER_H).data;
+      const sums = [0, 0, 0];
+      for (let i = 0; i < px.length; i += 4) { sums[0] += px[i]; sums[1] += px[i + 1]; sums[2] += px[i + 2]; }
+      // Small per-class factor so the raster matches the exact vector areas for all of Allston.
+      const cal = {};
+      NAMES.forEach((name, i) => { cal[name] = sums[i] ? data.areas[name] / (sums[i] / 255) : 1; });
+      canvas.width = canvas.height = 0;
+      raster = { px, cal };
+      return raster;
+    }
+
+    // Square metres of available land per class covered by the union of the given connections.
+    function measure(list) {
+      const out = zeroAreas();
+      if (!list.length) return out;
+      const { px, cal } = ensureRaster();
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const c of list) {
+        const pad = c.type === "line" ? c.width * DM_PER_FOOT / 2 : 0;
+        for (const [x, y] of c.hull) {
+          x0 = Math.min(x0, x - pad); y0 = Math.min(y0, y - pad);
+          x1 = Math.max(x1, x + pad); y1 = Math.max(y1, y + pad);
+        }
+      }
+      const bx = Math.max(0, Math.floor(x0 / 10) - 1), by = Math.max(0, Math.floor(y0 / 10) - 1);
+      const ex = Math.min(RASTER_W, Math.ceil(x1 / 10) + 1), ey = Math.min(RASTER_H, Math.ceil(y1 / 10) + 1);
+      if (ex <= bx || ey <= by) return out;
+      const bw = ex - bx, bh = ey - by;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = bw;
+      canvas.height = bh;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, bw, bh);
+      ctx.setTransform(0.1, 0, 0, 0.1, -bx, -by);
+      ctx.fillStyle = ctx.strokeStyle = "#ffffff";
+      ctx.lineCap = ctx.lineJoin = "round";
+      for (const c of list) {
+        const p = new Path2D(c.d);
+        if (c.type === "line") { ctx.lineWidth = c.width * DM_PER_FOOT; ctx.stroke(p); }
+        else ctx.fill(p, "nonzero");
+      }
+      const m = ctx.getImageData(0, 0, bw, bh).data;
+      canvas.width = canvas.height = 0;
+
+      let pu = 0, ha = 0, pr = 0;
+      for (let y = 0; y < bh; y++) {
+        let s = y * bw * 4, t = ((by + y) * RASTER_W + bx) * 4;
+        for (let x = 0; x < bw; x++, s += 4, t += 4) {
+          const a = m[s];
+          if (a) { pu += a * px[t]; ha += a * px[t + 1]; pr += a * px[t + 2]; }
+        }
+      }
+      out.public = pu / 65025 * cal.public;
+      out.harvard = ha / 65025 * cal.harvard;
+      out.private = pr / 65025 * cal.private;
+      return out;
+    }
+
+    // ---------- Connections state ----------
+
+    let connections = [];
+    let nextNumber = 1;
+    let selectedId = null;
+    let unionAreas = zeroAreas();
+    let draft = null; // { type, pts, cursor } while drawing
+
+    function build(c) {
+      Object.assign(c, curve(c.pts, c.type === "shape"));
+      c.areas = null;
+      return c;
+    }
+
+    function load() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+        if (!saved || !Array.isArray(saved.items)) return;
+        connections = saved.items
+          .filter(c => (c.type === "line" || c.type === "shape") && Array.isArray(c.pts))
+          .map(c => build({ id: c.id, name: c.name, type: c.type, width: c.width || DEFAULT_WIDTH_FT, pts: c.pts }));
+        nextNumber = saved.nextNumber || connections.length + 1;
+      } catch (e) { connections = []; }
+    }
+
+    function save() {
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify({
+          nextNumber,
+          items: connections.map(({ id, name, type, width, pts }) => ({ id, name, type, width, pts }))
+        }));
+      } catch (e) { /* Storage can be unavailable (private window, packed file). */ }
+    }
+
+    function recompute() {
+      if (mode !== "connections") return;
+      for (const c of connections) if (!c.areas) c.areas = measure([c]);
+      unionAreas = measure(connections);
+    }
+
+    function renderConnections() {
+      connMask.replaceChildren();
+      connBands.replaceChildren();
+      connLines.replaceChildren();
+      for (const c of connections) {
+        const selected = c.id === selectedId;
+        const wide = c.width * DM_PER_FOOT;
+        if (c.type === "line") {
+          addPath(connMask, c.d, { fill: "none", stroke: "#ffffff", "stroke-width": wide, "stroke-linecap": "round", "stroke-linejoin": "round" });
+          const band = addPath(connBands, c.d, {
+            fill: "none", stroke: CONNECTION_COLOR, "stroke-opacity": selected ? 0.38 : 0.22,
+            "stroke-width": wide, "stroke-linecap": "round", "stroke-linejoin": "round",
+            "pointer-events": "stroke", cursor: "pointer"
+          });
+          band.addEventListener("click", e => { if (!draft) { e.stopPropagation(); select(c.id); } });
+        } else {
+          addPath(connMask, c.d, { fill: "#ffffff" });
+          const band = addPath(connBands, c.d, {
+            fill: CONNECTION_COLOR, "fill-opacity": selected ? 0.38 : 0.22, "pointer-events": "fill", cursor: "pointer"
+          });
+          band.addEventListener("click", e => { if (!draft) { e.stopPropagation(); select(c.id); } });
+        }
+        addPath(connLines, c.d, {
+          ...line, stroke: "#000000", "stroke-width": selected ? 2 : 1.25,
+          "stroke-dasharray": selected ? "none" : "6 4", "stroke-linecap": "round", "stroke-linejoin": "round"
+        });
+      }
+    }
+
+    function renderPreview() {
+      preview.replaceChildren();
+      if (!draft) return;
+      const pts = draft.cursor ? draft.pts.concat([draft.cursor]) : draft.pts;
+      const closed = draft.type === "shape" && pts.length >= 3;
+      const { d } = curve(pts, closed);
+      if (!d) return;
+      if (draft.type === "line") {
+        addPath(preview, d, {
+          fill: "none", stroke: CONNECTION_COLOR, "stroke-opacity": 0.25, "stroke-width": widthFt() * DM_PER_FOOT,
+          "stroke-linecap": "round", "stroke-linejoin": "round", "clip-path": "url(#allston)"
+        });
+      } else if (closed) {
+        addPath(preview, d, { fill: CONNECTION_COLOR, "fill-opacity": 0.25 });
+      }
+      addPath(preview, d, { ...line, stroke: "#000000", "stroke-width": 2, "stroke-linecap": "round" });
+      // Point markers as zero-length round-capped lines, so they keep their size.
+      const marks = draft.pts.map(p => "M" + Math.round(p[0]) + " " + Math.round(p[1]) + "h0").join("");
+      if (marks) {
+        addPath(preview, marks, { ...dot, stroke: "#000000", "stroke-width": 9 });
+        addPath(preview, marks, { ...dot, stroke: "#ffffff", "stroke-width": 5 });
+      }
+    }
+
+    function renderBoard() {
+      const selected = connections.find(c => c.id === selectedId);
+      const share = mode === "connections" ? shares.connections : null;
+      const list = $("conn-list");
+      list.replaceChildren();
+      for (const c of connections) {
+        const areas = c.areas || zeroAreas();
+        const available = sumAreas(areas);
+        const planted = share ? NAMES.reduce((s, n) => s + areas[n] * share[n] / 100, 0) : 0;
+        const kind = c.type === "line" ? "Line, " + format(c.width) + " ft wide" : "Shape";
+        const remove = h("button", {
+          class: "conn-delete", type: "button", "aria-label": "Remove " + c.name, text: "×",
+          onclick: e => { e.stopPropagation(); removeConnection(c.id); }
+        });
+        list.append(h("li", { "aria-selected": c.id === selectedId, onclick: () => select(c.id) },
+          h("div", { class: "conn-body" },
+            h("div", { class: "conn-name", text: c.name }),
+            h("div", { text: kind }),
+            h("div", { text: format(hectares(available), 1) + " ha available" }),
+            h("div", { text: format(treesFor(planted)) + " trees at current sliders" })
+          ),
+          remove
+        ));
+      }
+      $("conn-empty").hidden = connections.length > 0 || !!draft;
+      $("conn-clear").hidden = connections.length === 0;
+      const total = sumAreas(unionAreas);
+      $("conn-area").textContent = format(hectares(total), 1);
+      $("conn-split").textContent = connections.length
+        ? NAMES.map(n => CATEGORIES[n].label + " " + format(hectares(unionAreas[n]), 1)).join(" · ") + " ha"
+        : "";
+      const summed = connections.reduce((s, c) => s + (c.areas ? sumAreas(c.areas) : 0), 0);
+      $("conn-overlap").hidden = !(summed > total * 1.005 + 1);
+
+      // The width slider edits the selected line, or sets the width of the next line.
+      const widthInput = $("width");
+      if (selected && selected.type === "shape") {
+        widthInput.disabled = true;
+        $("width-note").textContent = "Shapes use their drawn outline.";
+      } else {
+        widthInput.disabled = false;
+        if (selected) widthInput.value = selected.width;
+        $("width-note").textContent = selected ? "Width of " + selected.name + "." : "Width of the next line you draw.";
+      }
+      $("width-value").textContent = format(Number(widthInput.value)) + " ft";
+    }
+
+    const widthFt = () => Number($("width").value) || DEFAULT_WIDTH_FT;
+
+    function select(id) {
+      selectedId = id;
+      renderConnections();
+      renderBoard();
+    }
+
+    function removeConnection(id) {
+      connections = connections.filter(c => c.id !== id);
+      if (selectedId === id) selectedId = null;
+      connectionsChanged();
+    }
+
+    function connectionsChanged() {
+      save();
+      recompute();
+      renderConnections();
+      update();
+    }
+
+    // ---------- Drawing ----------
+
+    function toMap(e) {
+      const p = svg.createSVGPoint();
+      p.x = e.clientX;
+      p.y = e.clientY;
+      const m = p.matrixTransform(svg.getScreenCTM().inverse());
+      return [m.x, m.y];
+    }
+    const unitsPerPixel = () => 1 / svg.getScreenCTM().a;
+
+    function startDrawing(type) {
+      if (draft && draft.type === type) { cancelDrawing(); return; }
+      draft = { type, pts: [], cursor: null };
+      selectedId = null;
+      svg.classList.add("drawing");
+      connBands.setAttribute("pointer-events", "none");
+      $("draw-line").setAttribute("aria-pressed", type === "line");
+      $("draw-shape").setAttribute("aria-pressed", type === "shape");
+      $("draw-hint").hidden = false;
+      $("draw-actions").hidden = false;
+      renderConnections();
+      renderPreview();
+      renderBoard();
+    }
+
+    function endDrawing() {
+      draft = null;
+      svg.classList.remove("drawing");
+      connBands.removeAttribute("pointer-events");
+      $("draw-line").setAttribute("aria-pressed", false);
+      $("draw-shape").setAttribute("aria-pressed", false);
+      $("draw-hint").hidden = true;
+      $("draw-actions").hidden = true;
+      renderPreview();
+    }
+
+    function cancelDrawing() {
+      endDrawing();
+      renderBoard();
+    }
+
+    function finishDrawing() {
+      if (!draft) return;
+      // A double-click adds the same point twice, so drop near-duplicates.
+      const tol = 4 * unitsPerPixel();
+      const pts = [];
+      for (const p of draft.pts) {
+        const last = pts[pts.length - 1];
+        if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > tol) pts.push(p);
+      }
+      const type = draft.type;
+      endDrawing();
+      if ((type === "line" && pts.length < 2) || (type === "shape" && pts.length < 3)) { renderBoard(); return; }
+      const c = build({
+        id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        name: "Connection " + nextNumber++,
+        type, width: widthFt(),
+        pts: pts.map(p => [Math.round(p[0]), Math.round(p[1])])
+      });
+      connections.push(c);
+      selectedId = c.id;
+      connectionsChanged();
+    }
+
+    svg.addEventListener("click", e => {
+      if (!draft) { if (selectedId) select(null); return; }
+      const p = toMap(e);
+      // Clicking the first point closes a shape.
+      if (draft.type === "shape" && draft.pts.length >= 3) {
+        const first = draft.pts[0];
+        if (Math.hypot(p[0] - first[0], p[1] - first[1]) < 10 * unitsPerPixel()) { finishDrawing(); return; }
+      }
+      draft.pts.push(p);
+      renderPreview();
+    });
+    svg.addEventListener("dblclick", e => { if (draft) { e.preventDefault(); finishDrawing(); } });
+    svg.addEventListener("pointermove", e => {
+      if (!draft) return;
+      draft.cursor = toMap(e);
+      renderPreview();
+    });
+    svg.addEventListener("pointerleave", () => { if (draft) { draft.cursor = null; renderPreview(); } });
+
+    document.addEventListener("keydown", e => {
+      if (!$("view3d").hidden) return; // the 3D view has its own keys
+      const typing = e.target.matches("input[type=number], input[type=text]");
+      if (draft) {
+        if (e.key === "Enter") { e.preventDefault(); finishDrawing(); }
+        else if (e.key === "Escape") cancelDrawing();
+        else if (e.key === "Backspace" && !typing) { e.preventDefault(); draft.pts.pop(); renderPreview(); }
+      } else if (mode === "connections" && selectedId && !typing && (e.key === "Delete" || e.key === "Backspace")) {
+        e.preventDefault();
+        removeConnection(selectedId);
+      }
+    });
+
+    $("draw-line").addEventListener("click", () => startDrawing("line"));
+    $("draw-shape").addEventListener("click", () => startDrawing("shape"));
+    $("draw-finish").addEventListener("click", finishDrawing);
+    $("draw-cancel").addEventListener("click", cancelDrawing);
+    $("conn-clear").addEventListener("click", () => {
+      if (!confirm("Remove all " + connections.length + " connections?")) return;
+      connections = [];
+      selectedId = null;
+      connectionsChanged();
+    });
+
+    let widthPending = false;
+    $("width").addEventListener("input", () => {
+      $("width-value").textContent = format(widthFt()) + " ft";
+      const c = connections.find(x => x.id === selectedId);
+      if (draft) renderPreview();
+      if (!c || c.type !== "line") return;
+      c.width = widthFt();
+      c.areas = null;
+      renderConnections();
+      if (widthPending) return;
+      widthPending = true;
+      requestAnimationFrame(() => { widthPending = false; recompute(); update(); });
+    });
+    $("width").addEventListener("change", save);
+
+    // ---------- Modes: All Allston or Connections, never both ----------
+
+    let mode = "allston";
+    const shares = { allston: zeroAreas(), connections: zeroAreas() };
+
+    function setMode(next) {
+      mode = mode === next ? null : next;
+      $("tab-allston").setAttribute("aria-pressed", mode === "allston");
+      $("tab-connections").setAttribute("aria-pressed", mode === "connections");
+      const conn = mode === "connections";
+      $("board").hidden = !conn;
+      connBands.setAttribute("display", conn ? "inline" : "none");
+      connLines.setAttribute("display", conn ? "inline" : "none");
+      connForest.setAttribute("display", conn ? "inline" : "none");
+      if (!conn && draft) endDrawing();
+      for (const name of NAMES) {
+        $(name).disabled = !mode;
+        $(name).value = mode ? shares[mode][name] : 0;
+      }
+      if (conn) recompute();
+      renderConnections();
+      update();
+    }
+
+    // ---------- Map paint and totals ----------
+
+    function paint(name, share) {
+      const c = CATEGORIES[name];
+      const mix = c.rgb.map((v, i) => Math.round(v + (FOREST[i] - v) * share));
+      const alpha = c.alpha + (1 - c.alpha) * share;
+      c.land.setAttribute("fill", "rgba(" + mix.join(",") + "," + alpha + ")");
+      c.park.setAttribute("fill-opacity", 1 - share);
+      c.open.setAttribute("fill-opacity", 1 - share);
+    }
+
+    function update() {
+      const conn = mode === "connections";
+      const base = conn ? unionAreas : data.areas;
+      const share = mode ? shares[mode] : zeroAreas();
+      let forested = 0;
+      for (const name of NAMES) {
+        const percent = share[name];
+        const planted = mode ? base[name] * percent / 100 : 0;
+        forested += planted;
+        paint(name, mode === "allston" ? percent / 100 : 0);
+        CATEGORIES[name].connLand.setAttribute("fill-opacity", conn ? percent / 100 : 0);
+        $(name + "-value").textContent = mode ? percent + "%" : "Off";
+        $(name + "-area").textContent = mode
+          ? format(hectares(planted), 1) + " of " + format(hectares(base[name]), 1) + " ha" + (conn ? " in connections" : "")
+          : "Turn on All Allston or Connections";
+      }
+      const trees = treesFor(forested);
+      $("info-title").textContent = mode === "allston" ? "All Allston" : conn ? "Connections" : "Allston forest";
+      $("area").textContent = format(hectares(forested), 1);
+      $("trees").textContent = format(trees);
+      $("carbon").textContent = format(trees * TONNES_CO2_PER_TREE_PER_YEAR);
+      const costPerTree = Math.max(0, Number($("cost-per-tree").value) || 0);
+      $("cost").textContent = "$" + format(trees * costPerTree);
+
+      const potential = conn ? sumAreas(unionAreas) : data.stats.potential;
+      const pct = potential ? forested / potential * 100 : 0;
+      $("share-line").textContent = conn
+        ? format(pct) + "% of the " + format(hectares(potential), 1) + " ha of available land inside the connections (" +
+          format(potential / data.stats.potential * 100, 1) + "% of Allston's potential forest)."
+        : format(pct) + "% of the " + format(hectares(potential), 1) + " ha of potential forest.";
+      renderBoard();
+    }
+
+    let pending = false;
+    function scheduleUpdate() {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(() => { pending = false; update(); });
+    }
+
+    $("spacing").textContent = format(SQUARE_FEET_PER_TREE);
+    $("rate").textContent = TONNES_CO2_PER_TREE_PER_YEAR.toFixed(3);
+    for (const name of NAMES) {
+      $(name).addEventListener("input", () => {
+        if (mode) shares[mode][name] = Number($(name).value);
+        scheduleUpdate();
+      });
+    }
+    $("cost-per-tree").addEventListener("input", scheduleUpdate);
+    $("tab-allston").addEventListener("click", () => setMode("allston"));
+    $("tab-connections").addEventListener("click", () => setMode("connections"));
+
+    // ---------- 3D view ----------
+
+    // Hands the 3D view a snapshot of the current design. Trees cannot be edited there.
+    $("open-3d").addEventListener("click", () => {
+      if (draft) cancelDrawing();
+      window.Allston3D.open({
+        data,
+        design: {
+          mode,
+          share: mode ? { ...shares[mode] } : zeroAreas(),
+          connections: connections.map(({ d, type, width }) => ({ d, type, width })),
+          squareMetresPerTree: SQUARE_METRES_PER_TREE
+        },
+        raster: () => ({ px: ensureRaster().px, width: RASTER_W, height: RASTER_H })
+      });
+    });
+
+    load();
+    mode = null;
+    setMode("allston");
+  </script>
+</body>
+</html>
